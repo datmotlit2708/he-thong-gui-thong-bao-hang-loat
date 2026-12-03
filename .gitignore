@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/.vs/
+**/notifications.db
+**/notifications.db-shm
+**/notifications.db-wal
+*.user
+*.suo
+.vscode/
