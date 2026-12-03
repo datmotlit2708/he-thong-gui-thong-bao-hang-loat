@@ -1,0 +1,57 @@
+services:
+  rabbitmq:
+    image: rabbitmq:4.4-management
+    hostname: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: notification_app
+      RABBITMQ_DEFAULT_PASS: dev_only_change_me
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  campaign-api:
+    build:
+      context: .
+      dockerfile: src/Campaign.Api/Dockerfile
+    ports:
+      - "5297:8080"
+    environment:
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Data Source=/data/notifications.db"
+      RabbitMQ__HostName: rabbitmq
+      RabbitMQ__UserName: notification_app
+      RabbitMQ__Password: dev_only_change_me
+      RabbitMQ__QueueName: notification.jobs
+    volumes:
+      - notifications_data:/data
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  notification-worker:
+    build:
+      context: .
+      dockerfile: src/Notification.Worker/Dockerfile
+    environment:
+      RabbitMQ__HostName: rabbitmq
+      RabbitMQ__UserName: notification_app
+      RabbitMQ__Password: dev_only_change_me
+      RabbitMQ__QueueName: notification.jobs
+      CampaignApi__BaseUrl: http://campaign-api:8080
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      campaign-api:
+        condition: service_started
+
+volumes:
+  rabbitmq_data:
+  notifications_data:
